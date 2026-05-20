@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mr. Quetta — Coin Seller</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@400;600&family=Lato:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --gold:        #FFD700;
+    --gold-deep:   #C8A000;
+    --gold-light:  #FFF3A0;
+    --gold-glow:   #FFEC6E;
+    --amber:       #FF8C00;
+    --brown-dark:  #1A0E00;
+    --brown-mid:   #2E1A00;
+    --brown-rich:  #4A2800;
+    --cream:       #FFF8DC;
+    --shadow:      rgba(0,0,0,0.7);
+  }
+
+  html, body {
+    width: 100%; min-height: 100vh;
+    background: #000;
+    overflow-x: hidden;
+    font-family: 'Lato', sans-serif;
+  }
+
+  /* ── BACKGROUND ── */
+  .bg {
+    position: fixed; inset: 0; z-index: 0;
+    background: #000;
+  }
+  .bg::before {
+    content:'';
+    position:absolute; inset:0;
+    background: radial-gradient(ellipse at 50% 0%, rgba(255,200,0,.07) 0%, transparent 55%);
+  }
+  .bg::after { display:none; }
+
+  /* ── STARS — rendered on canvas ── */
+  .stars { display:none; }
+
+  /* ── CANVAS for falling coins ── */
+  #starCanvas { position:fixed; inset:0; z-index:1; pointer-events:none; }
+  #coinCanvas { position:fixed; inset:0; z-index:2; pointer-events:none; }
+
+  /* ── WRAPPER ── */
+  .wrapper {
+    position:relative; z-index:2;
+    display:flex; flex-direction:column; align-items:center;
+    min-height:100vh; padding:40px 20px 60px;
+  }
+
+  /* ── HEADER CROWN ORNAMENT ── */
+  .crown-line {
+    display:flex; align-items:center; gap:12px;
+    margin-bottom:8px; opacity:0;
+    animation: fadeDown .8s .2s forwards;
+  }
+  .crown-line span { color:var(--gold); font-size:1.4rem; }
+  .divider-line { height:1px; width:80px; background:linear-gradient(90deg,transparent,var(--gold),transparent); }
+
+  /* ── TITLE ── */
+  .main-title {
+    font-family:'Cinzel Decorative',serif;
+    font-size: clamp(2rem,6vw,3.8rem);
+    font-weight:900;
+    background: linear-gradient(180deg, #FFFDE0 0%, #FFD700 40%, #C8A000 70%, #FF8C00 100%);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+    text-align:center; line-height:1.1;
+    filter: drop-shadow(0 0 20px rgba(255,215,0,.5));
+    opacity:0; animation: fadeDown .9s .4s forwards;
+    letter-spacing:2px;
+  }
+  .sub-title {
+    font-family:'Cinzel',serif;
+    font-size: clamp(.8rem,2.5vw,1.1rem);
+    color:var(--gold-light);
+    letter-spacing:8px; text-transform:uppercase;
+    margin:8px 0 32px;
+    opacity:0; animation: fadeDown .9s .6s forwards;
+  }
+
+  /* ── CHEST SCENE ── */
+  .chest-scene {
+    position:relative; width:280px; height:200px;
+    margin-bottom:36px;
+    opacity:0; animation: fadeUp 1s .8s forwards;
+  }
+  .chest-svg { width:100%; height:100%; }
+
+  /* Floating coins around chest */
+  .float-coin {
+    position:absolute; border-radius:50%;
+    width:28px; height:28px;
+    background: radial-gradient(circle at 35% 35%, #FFFDE0, #FFD700 50%, #A07800);
+    border:2px solid #C8A000;
+    box-shadow: 0 0 10px rgba(255,215,0,.6), inset 0 0 6px rgba(255,255,200,.4);
+    animation: floatCoin var(--d,3s) var(--delay,0s) infinite ease-in-out alternate;
+    display:flex; align-items:center; justify-content:center;
+    font-size:12px; color:#7A5800; font-weight:bold;
+  }
+  @keyframes floatCoin {
+    from { transform:translateY(0) rotate(0deg); }
+    to   { transform:translateY(-18px) rotate(20deg); }
+  }
+
+  /* ── CARD ── */
+  .card {
+    background: linear-gradient(145deg, rgba(74,40,0,.85), rgba(30,15,0,.95));
+    border: 1px solid rgba(255,215,0,.25);
+    border-radius:20px;
+    padding:36px 40px;
+    width:100%; max-width:520px;
+    box-shadow:
+      0 0 0 1px rgba(255,215,0,.1),
+      0 8px 40px rgba(0,0,0,.6),
+      0 0 80px rgba(200,120,0,.15),
+      inset 0 1px 0 rgba(255,215,0,.2);
+    opacity:0; animation: fadeUp 1s 1s forwards;
+    position:relative; overflow:hidden;
+  }
+  .card::before {
+    content:''; position:absolute; inset:0;
+    background: radial-gradient(ellipse at 50% 0%, rgba(255,215,0,.08) 0%, transparent 60%);
+    pointer-events:none;
+  }
+
+  .info-row {
+    display:flex; align-items:flex-start; gap:16px;
+    padding:14px 0;
+    border-bottom:1px solid rgba(255,215,0,.1);
+  }
+  .info-row:last-of-type { border-bottom:none; }
+
+  .info-icon {
+    width:38px; height:38px; flex-shrink:0;
+    background:rgba(255,215,0,.12);
+    border:1px solid rgba(255,215,0,.3);
+    border-radius:10px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:18px;
+  }
+  .info-body {}
+  .info-label {
+    font-family:'Cinzel',serif;
+    font-size:.65rem; letter-spacing:3px; text-transform:uppercase;
+    color:var(--gold-deep); margin-bottom:3px;
+  }
+  .info-value {
+    font-size:1rem; color:var(--cream);
+    font-weight:400; line-height:1.4;
+  }
+  .info-value strong {
+    font-size:1.15rem; color:var(--gold);
+    font-family:'Cinzel',serif; font-weight:600;
+  }
+
+  /* Highlight badges */
+  .badge {
+    display:inline-block;
+    background:linear-gradient(135deg,rgba(255,215,0,.15),rgba(200,120,0,.15));
+    border:1px solid rgba(255,215,0,.3);
+    border-radius:6px; padding:2px 10px;
+    font-size:.85rem; color:var(--gold-light);
+    margin-top:2px;
+  }
+
+  /* ── WHATSAPP BUTTON ── */
+  .wa-btn {
+    display:flex; align-items:center; justify-content:center; gap:12px;
+    margin-top:32px; width:100%;
+    padding:16px 24px;
+    background:linear-gradient(135deg,#25D366,#128C7E);
+    border:none; border-radius:14px;
+    text-decoration:none;
+    color:#fff;
+    font-family:'Cinzel',serif; font-size:1.05rem; font-weight:600; letter-spacing:1px;
+    cursor:pointer;
+    box-shadow: 0 4px 20px rgba(37,211,102,.4), 0 0 40px rgba(37,211,102,.15);
+    transition: transform .2s, box-shadow .2s;
+    position:relative; overflow:hidden;
+    opacity:0; animation: fadeUp 1s 1.3s forwards;
+  }
+  .wa-btn::before {
+    content:''; position:absolute; inset:0;
+    background:linear-gradient(135deg,rgba(255,255,255,.15),transparent);
+    pointer-events:none;
+  }
+  .wa-btn:hover {
+    transform:translateY(-3px) scale(1.02);
+    box-shadow: 0 8px 30px rgba(37,211,102,.55), 0 0 60px rgba(37,211,102,.2);
+  }
+  .wa-icon { font-size:1.6rem; }
+
+  /* ── FOOTER TAGLINE ── */
+  .tagline {
+    margin-top:28px;
+    font-family:'Cinzel',serif; font-size:.75rem;
+    letter-spacing:4px; text-transform:uppercase;
+    color:rgba(255,215,0,.35);
+    opacity:0; animation: fadeUp 1s 1.5s forwards;
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeDown {
+    from { opacity:0; transform:translateY(-20px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+  @keyframes fadeUp {
+    from { opacity:0; transform:translateY(24px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+
+  /* ── GLOW PULSE on card ── */
+  @keyframes glowPulse {
+    0%,100% { box-shadow: 0 0 0 1px rgba(255,215,0,.1), 0 8px 40px rgba(0,0,0,.6), 0 0 80px rgba(200,120,0,.15), inset 0 1px 0 rgba(255,215,0,.2); }
+    50%      { box-shadow: 0 0 0 1px rgba(255,215,0,.2), 0 8px 40px rgba(0,0,0,.6), 0 0 120px rgba(255,215,0,.25), inset 0 1px 0 rgba(255,215,0,.3); }
+  }
+  .card { animation: fadeUp 1s 1s forwards, glowPulse 4s 2s infinite; }
+</style>
+</head>
+<body>
+
+<div class="bg"></div>
+<div class="stars" id="stars"></div>
+<canvas id="starCanvas"></canvas>
+<canvas id="coinCanvas"></canvas>
+
+<div class="wrapper">
+
+  <div class="crown-line">
+    <div class="divider-line"></div>
+    <span>👑</span>
+    <div class="divider-line"></div>
+  </div>
+
+  <h1 class="main-title">Mr. Quetta</h1>
+  <p class="sub-title">Official Coin Seller &amp; Merchant</p>
+
+  <!-- Treasure Chest Scene -->
+  <div class="chest-scene">
+    <!-- Floating coins -->
+    <div class="float-coin" style="left:-10px;top:30px;--d:2.8s;--delay:0s;">₿</div>
+    <div class="float-coin" style="right:-10px;top:20px;--d:3.2s;--delay:.4s;width:22px;height:22px;font-size:10px;">✦</div>
+    <div class="float-coin" style="left:20px;top:-10px;--d:2.5s;--delay:.8s;width:20px;height:20px;font-size:9px;">$</div>
+    <div class="float-coin" style="right:30px;top:60px;--d:3.5s;--delay:.2s;width:24px;height:24px;">✦</div>
+    <div class="float-coin" style="left:50%;top:-14px;--d:2.9s;--delay:1s;width:26px;height:26px;">₿</div>
+
+    <svg class="chest-svg" viewBox="0 0 280 200" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="coinGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#FFFDE0"/>
+          <stop offset="60%" stop-color="#FFD700"/>
+          <stop offset="100%" stop-color="#A07800"/>
+        </radialGradient>
+        <radialGradient id="chestLid" cx="50%" cy="30%" r="60%">
+          <stop offset="0%" stop-color="#8B5E1A"/>
+          <stop offset="100%" stop-color="#3E1F00"/>
+        </radialGradient>
+        <radialGradient id="chestBody" cx="50%" cy="40%" r="60%">
+          <stop offset="0%" stop-color="#6B3A0A"/>
+          <stop offset="100%" stop-color="#2A0E00"/>
+        </radialGradient>
+        <filter id="glow">
+          <feGaussianBlur stdDeviation="3" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+
+      <!-- Glow under chest -->
+      <ellipse cx="140" cy="188" rx="90" ry="10" fill="rgba(255,180,0,.25)"/>
+
+      <!-- Overflowing coins behind chest -->
+      <ellipse cx="110" cy="145" rx="18" ry="9" fill="url(#coinGlow)" opacity=".9"/>
+      <ellipse cx="170" cy="148" rx="16" ry="8" fill="url(#coinGlow)" opacity=".85"/>
+      <ellipse cx="90"  cy="155" rx="14" ry="7" fill="url(#coinGlow)" opacity=".8"/>
+      <ellipse cx="195" cy="155" rx="13" ry="6" fill="url(#coinGlow)" opacity=".8"/>
+      <ellipse cx="140" cy="150" rx="22" ry="10" fill="url(#coinGlow)"/>
+
+      <!-- Chest Body -->
+      <rect x="50" y="120" width="180" height="70" rx="8" fill="url(#chestBody)" stroke="#C8A000" stroke-width="2"/>
+      <!-- Body planks -->
+      <line x1="50" y1="145" x2="230" y2="145" stroke="#C8A000" stroke-width="1.5" opacity=".4"/>
+      <line x1="50" y1="165" x2="230" y2="165" stroke="#C8A000" stroke-width="1.5" opacity=".4"/>
+      <!-- Metal straps -->
+      <rect x="115" y="120" width="50" height="70" rx="4" fill="none" stroke="#FFD700" stroke-width="2.5" opacity=".7"/>
+      <rect x="68"  y="120" width="20" height="70" rx="3" fill="none" stroke="#FFD700" stroke-width="1.5" opacity=".4"/>
+      <rect x="192" y="120" width="20" height="70" rx="3" fill="none" stroke="#FFD700" stroke-width="1.5" opacity=".4"/>
+      <!-- Lock -->
+      <rect x="125" y="146" width="30" height="22" rx="5" fill="#C8A000" stroke="#FFD700" stroke-width="1.5"/>
+      <path d="M133 146 v-8 a7 7 0 0 1 14 0 v8" fill="none" stroke="#FFD700" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="140" cy="158" r="4" fill="#3E1F00"/>
+
+      <!-- Chest Lid (open) -->
+      <path d="M50 120 Q50 60 140 55 Q230 60 230 120 Z" fill="url(#chestLid)" stroke="#C8A000" stroke-width="2"/>
+      <!-- Lid planks -->
+      <path d="M55 110 Q140 60 225 110" stroke="#C8A000" stroke-width="1" opacity=".3" fill="none"/>
+      <path d="M60 100 Q140 58 220 100" stroke="#C8A000" stroke-width="1" opacity=".2" fill="none"/>
+      <!-- Lid strap -->
+      <path d="M115 120 Q115 70 140 66 Q165 70 165 120" fill="none" stroke="#FFD700" stroke-width="2" opacity=".6"/>
+      <!-- Inner lid glow -->
+      <path d="M55 120 Q55 70 140 65 Q225 70 225 120 Z" fill="rgba(255,180,0,.1)"/>
+
+      <!-- Coins spilling out -->
+      <ellipse cx="140" cy="122" rx="55" ry="22" fill="url(#coinGlow)" filter="url(#glow)"/>
+      <ellipse cx="120" cy="128" rx="18" ry="9" fill="url(#coinGlow)"/>
+      <ellipse cx="160" cy="127" rx="16" ry="8" fill="url(#coinGlow)"/>
+      <ellipse cx="105" cy="135" rx="14" ry="7" fill="url(#coinGlow)"/>
+      <ellipse cx="175" cy="134" rx="13" ry="6" fill="url(#coinGlow)"/>
+      <ellipse cx="140" cy="132" rx="20" ry="9" fill="#FFFDE0" opacity=".8"/>
+
+      <!-- Scattered coins on ground -->
+      <ellipse cx="60"  cy="180" rx="15" ry="7" fill="url(#coinGlow)" opacity=".75"/>
+      <ellipse cx="220" cy="178" rx="12" ry="6" fill="url(#coinGlow)" opacity=".7"/>
+      <ellipse cx="40"  cy="188" rx="10" ry="5" fill="url(#coinGlow)" opacity=".6"/>
+      <ellipse cx="240" cy="186" rx="10" ry="5" fill="url(#coinGlow)" opacity=".6"/>
+
+      <!-- Dollar signs on coins -->
+      <text x="136" y="127" font-size="12" fill="#7A5800" font-weight="bold" text-anchor="middle">$</text>
+      <text x="120" y="132" font-size="9"  fill="#7A5800" font-weight="bold" text-anchor="middle">₿</text>
+      <text x="160" y="131" font-size="9"  fill="#7A5800" font-weight="bold" text-anchor="middle">$</text>
+    </svg>
+  </div>
+
+  <!-- Info Card -->
+  <div class="card">
+
+    <div class="info-row">
+      <div class="info-icon">👤</div>
+      <div class="info-body">
+        <div class="info-label">Merchant Name</div>
+        <div class="info-value"><strong>Mr. Quetta</strong></div>
+      </div>
+    </div>
+
+    <div class="info-row">
+      <div class="info-icon">📱</div>
+      <div class="info-body">
+        <div class="info-label">WhatsApp</div>
+        <div class="info-value"><strong>+92 312 0298626</strong></div>
+      </div>
+    </div>
+
+    <div class="info-row">
+      <div class="info-icon">🪙</div>
+      <div class="info-body">
+        <div class="info-label">Coins Rate</div>
+        <div class="info-value">
+          <span class="badge">33,000 PKR / Million Coins</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-row">
+      <div class="info-icon">💵</div>
+      <div class="info-body">
+        <div class="info-label">Salary Rate</div>
+        <div class="info-value">
+          <span class="badge">280 PKR / USD &nbsp;(20,000 Rubies)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-row">
+      <div class="info-icon">⚡</div>
+      <div class="info-body">
+        <div class="info-label">Payment Time</div>
+        <div class="info-value"><strong style="color:#FFD700;">Within 10 Minutes</strong> — Guaranteed Fast</div>
+      </div>
+    </div>
+
+    <!-- WhatsApp Button -->
+    <a class="wa-btn" href="https://wa.me/923120298626" target="_blank" rel="noopener">
+      <span class="wa-icon">
+        <svg width="28" height="28" viewBox="0 0 32 32" fill="white" xmlns="http://www.w3.org/2000/svg">
+          <path d="M16 3C8.82 3 3 8.82 3 16c0 2.42.65 4.7 1.79 6.67L3 29l6.52-1.71A13 13 0 0 0 16 29c7.18 0 13-5.82 13-13S23.18 3 16 3zm6.35 18.36c-.27.76-1.58 1.45-2.16 1.53-.55.08-1.24.11-2-.12-.46-.14-1.05-.33-1.8-.65-3.17-1.37-5.24-4.56-5.4-4.77-.16-.21-1.3-1.73-1.3-3.3 0-1.57.82-2.34 1.11-2.66.27-.3.6-.38.8-.38.2 0 .4.01.57.02.18.01.43-.07.67.51.27.63.9 2.2.98 2.36.08.16.13.34.03.55-.1.2-.16.33-.31.51-.16.18-.33.4-.47.54-.16.15-.32.32-.14.62.18.3.8 1.32 1.72 2.14 1.18 1.05 2.18 1.38 2.49 1.54.3.16.48.13.66-.08.18-.21.77-.9.98-1.2.2-.3.41-.25.69-.15.28.1 1.78.84 2.09 1 .3.15.5.22.57.34.07.12.07.68-.2 1.44z"/>
+        </svg>
+      </span>
+      Chat on WhatsApp
+    </a>
+
+  </div>
+
+  <p class="tagline">✦ Trusted · Fast · Reliable ✦</p>
+
+</div>
+
+<script>
+// ── STARS ──
+const starsEl = document.getElementById('stars');
+for (let i = 0; i < 80; i++) {
+  const s = document.createElement('div');
+  s.className = 'star';
+  const size = Math.random() * 2.5 + 1;
+  s.style.cssText = `
+    left:${Math.random()*100}%;
+    top:${Math.random()*100}%;
+    width:${size}px; height:${size}px;
+    --d:${(Math.random()*3+2).toFixed(1)}s;
+    --delay:${(Math.random()*4).toFixed(1)}s;
+  `;
+  starsEl.appendChild(s);
+}
+
+// ── FALLING COINS CANVAS ──
+const canvas = document.getElementById('coinCanvas');
+const ctx    = canvas.getContext('2d');
+
+function resize() {
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+const COIN_COUNT = 38;
+const coins = [];
+
+function makeCoin() {
+  const r = Math.random() * 12 + 7;
+  return {
+    x:    Math.random() * canvas.width,
+    y:    -r - Math.random() * canvas.height,
+    r,
+    vy:   Math.random() * 1.8 + 0.8,
+    vx:   (Math.random() - 0.5) * 0.6,
+    rot:  Math.random() * Math.PI * 2,
+    rspd: (Math.random() - 0.5) * 0.06,
+    alpha:Math.random() * 0.5 + 0.5,
+    wobble:     Math.random() * Math.PI * 2,
+    wobbleSpd:  Math.random() * 0.04 + 0.02,
+  };
+}
+
+for (let i = 0; i < COIN_COUNT; i++) {
+  const c = makeCoin();
+  c.y = Math.random() * canvas.height; // spread on start
+  coins.push(c);
+}
+
+function drawCoin(c) {
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.rotate(c.rot);
+  ctx.globalAlpha = c.alpha;
+
+  // Squish to simulate rotation in 3D
+  const squish = Math.abs(Math.cos(c.wobble));
+  ctx.scale(squish + 0.1, 1);
+
+  // Coin body
+  const grad = ctx.createRadialGradient(-c.r * 0.3, -c.r * 0.3, c.r * 0.1, 0, 0, c.r);
+  grad.addColorStop(0,   '#FFFDE0');
+  grad.addColorStop(0.5, '#FFD700');
+  grad.addColorStop(1,   '#A07800');
+
+  ctx.beginPath();
+  ctx.arc(0, 0, c.r, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Rim
+  ctx.strokeStyle = 'rgba(200,140,0,0.8)';
+  ctx.lineWidth = c.r * 0.12;
+  ctx.stroke();
+
+  // Symbol
+  ctx.fillStyle = 'rgba(100,60,0,0.7)';
+  ctx.font = `bold ${c.r * 0.9}px serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('$', 0, 0);
+
+  // Shine
+  ctx.beginPath();
+  ctx.arc(-c.r * 0.25, -c.r * 0.25, c.r * 0.3, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,220,0.35)';
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function animate() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (const c of coins) {
+    c.y     += c.vy;
+    c.x     += c.vx;
+    c.rot   += c.rspd;
+    c.wobble+= c.wobbleSpd;
+
+    if (c.y - c.r > canvas.height) {
+      Object.assign(c, makeCoin());
+      c.y = -c.r;
+    }
+    drawCoin(c);
+  }
+  requestAnimationFrame(animate);
+}
+animate();
+</script>
+</body>
+</html>
